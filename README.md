@@ -1,0 +1,127 @@
+# android-autoinstall
+
+**Inventaria las aplicaciones de este equipo Linux y genera un plan para instalar sus equivalentes en Android (Termux / F-Droid / Play Store).**
+
+[English](README.en.md) · [Asturianu / bable](README.ast.md) · [Guía didáctica (ES)](docs/GUIA_DIDACTICA_ES.md) · [Tutorial (EN)](docs/TUTORIAL_EN.md) · [Guía (AST)](docs/GUIA_DIDACTICA_AST.md)
+
+> **Importante:** el modo seguro es `--plan`: **no instala nada**. Las apps con interfaz de Play Store/F-Droid **no se pueden instalar en silencio** en Android sin permisos de sistema; el script abre sus fichas y guarda todos los enlaces para que confirmes tú. La paquetería de línea de órdenes sí se instala con `pkg` cuando usas `--apply`.
+
+## Qué hace
+
+1. **En el PC (Linux):** detecta aplicaciones de escritorio (`.desktop`), Snap, Flatpak y paquetes instalados manualmente con APT. En este equipo se detectaron **897 aplicaciones**.
+2. **Traduce cada app** a un equivalente Android usando [`catalog/mapping.tsv`](catalog/mapping.tsv). Si no existe versión Android, propone una alternativa (p. ej. Thunderbird → K-9 Mail, LibreOffice → WPS Office, GIMP → editor de imágenes de F-Droid, Docker → `proot-distro`). Los juegos de Steam y las herramientas específicas de PC se marcan como *sin equivalente verificado*.
+3. **En el móvil (Android/Termux):** detecta la partición de destino, su tamaño y espacio libre, la versión de Android (API), la arquitectura de CPU y qué tiendas hay instaladas. Calcula cuánto espacio se necesita y **descarta** lo que no cabe, lo que pide una API mayor o lo que no está disponible.
+4. **Escribe un informe** en `inventory/plan.txt` y, con `--apply`, instala paquetes Termux y abre las fichas de las apps pendientes.
+5. **Sincronización bidireccional automática** GitHub ↔ GitLab (GitHub Actions + GitLab CI), con resolución de conflictos por fecha.
+6. **Release ZIP** publicable con `scripts/build_release.sh`.
+
+## Requisitos
+
+### En el PC
+- Linux con `apt`, `snap` y/o `flatpak` (lo que no esté instalado se omite).
+- Python 3.
+
+### En Android
+- [Termux](https://f-droid.org/packages/com.termux/) (NO la versión de Google Play, que está abandonada).
+- `pkg install python` dentro de Termux.
+- Opcional: F-Droid y/o Google Play Store para las apps con interfaz.
+- Opcional: `termux-setup-storage` si quieres instalar APKs desde la tarjeta SD.
+
+## Inicio rápido
+
+### 1. Generar el inventario (en el PC)
+
+```bash
+python3 scripts/generar_inventario.py
+cat inventory/resumen.txt
+```
+
+Salida real de este equipo:
+
+```text
+Aplicaciones detectadas: 897
+Auto-instalables:        115
+Sin equivalente directo: 591
+```
+
+Se crea `inventory/apps.json` con el origen, la categoría, el destino Android, el tamaño estimado, la API mínima, las alternativas y las notas de cada aplicación.
+
+### 2. Copiar al móvil y planificar (en Termux)
+
+```bash
+pkg install python git
+git clone https://github.com/BENDER35/android-autoinstall.git
+cd android-autoinstall
+bash scripts/auto_install_android.sh --plan
+cat inventory/plan.txt
+```
+
+Ejemplo de salida:
+
+```text
+Partición de destino: /data/user/0/com.termux/files/usr
+  tamaño: 2.10 GB | libre: 1.42 GB | margen mínimo: 512 MB
+Ya instalados: 6
+Descartados sin tienda: 29
+Espacio estimado necesario: 453 MB
+```
+
+### 3. Aplicar y verificar
+
+```bash
+bash scripts/auto_install_android.sh --apply          # pregunta confirmación
+bash scripts/auto_install_android.sh --apply --yes    # sin preguntar
+bash scripts/auto_install_android.sh --verify
+```
+
+Opciones útiles: `--inventory ARCHIVO`, `--report ARCHIVO`, `--offline-dir DIR` (APKs locales), `--open-limit N`, `--min-free-mb N`, `--target PATH`.
+
+## Estructura
+
+```text
+catalog/mapping.tsv              Reglas de equivalencia Linux -> Android
+inventory/apps.json              Inventario generado en este equipo (897 apps)
+inventory/resumen.txt            Resumen legible del inventario
+inventory/plan.txt               Informe generado en el móvil (se ignora en git)
+scripts/generar_inventario.py    Paso 1: detectar y mapear en Linux
+scripts/auto_install_android.sh  Paso 2: planificar / instalar / verificar en Android
+scripts/sync_mirror.sh           Sincronización bidireccional GitHub <-> GitLab
+scripts/build_release.sh         Genera el ZIP de la release
+docs/                            Guías en español, inglés y asturiano
+.github/workflows/sync-mirror.yml  Mirror automático desde GitHub
+.gitlab-ci.yml                   Mirror automático desde GitLab
+```
+
+## Mirror GitHub ↔ GitLab
+
+- GitHub: <https://github.com/BENDER35/android-autoinstall>
+- GitLab: <https://gitlab.com/BENDER_5000/android-autoinstall>
+
+`scripts/sync_mirror.sh` compara los dos historiales:
+
+| Situación | Acción |
+|---|---|
+| Iguales | No hace nada |
+| GitLab rezagado | Empuja GitHub → GitLab |
+| GitHub rezagado | Empuja GitLab → GitHub |
+| Historiales divergentes | Fusiona; en conflicto gana la versión con commit más reciente para ese fichero |
+
+Cada commit del bot lleva `[skip mirror]` para evitar bucles. GitHub Actions sincroniza en cada `push` a `main` y cada 15 minutos; GitLab CI hace lo propio en `push`, `schedule` y ejecución manual. Los tokens (`GL_TOKEN` en GitHub, `GH_TOKEN` y `GL_TOKEN` en GitLab) están como secretos ofuscados, nunca en el código.
+
+## Release
+
+```bash
+scripts/build_release.sh 1.0.0
+# Crea android-autoinstall-v1.0.0.zip
+```
+
+Publicada en <https://github.com/BENDER35/android-autoinstall/releases>.
+
+## Privacidad y límites
+
+- `inventory/apps.json` revela qué software tienes instalado. Revísalo antes de subirlo a un repo público.
+- Los tamaños son **estimaciones** del catálogo, no valores reales de las tiendas.
+- Android exige confirmación manual para instalar apps de usuario; ningún script de Termux puede eludirlo sin root o permisos de sistema.
+- Revisa siempre `alternativas` y `notas` antes de aceptar una sustitución.
+
+Licencia MIT. Hecho para automatizar inventario y planificación, no para saltarse permisos de Android.

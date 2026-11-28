@@ -1,0 +1,29 @@
+stages:
+  - mirror
+
+variables:
+  GIT_DEPTH: "0"
+  GIT_STRATEGY: clone
+
+# Sincronización inversa: GitLab -> GitHub. GitHub Actions hace la directa y
+# además consulta GitLab cada 15 minutos, por lo que hay redundancia en ambos
+# sentidos. Los commits con "[skip mirror]" no reenvían el cambio.
+mirror:
+  stage: mirror
+  image: alpine:3.20
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+  before_script:
+    - apk add --no-cache git bash
+    - git config --global user.name "Mirror Bot"
+    - git config --global user.email "mirror@users.noreply.github.com"
+  script:
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "push" ] && git log -1 --pretty=%B | grep -q '\[skip mirror\]'; then
+        echo "Commit generado por el mirror: no se reenvía."
+        exit 0
+      fi
+      export SYNC_REASON="$CI_PIPELINE_SOURCE"
+      bash scripts/sync_mirror.sh

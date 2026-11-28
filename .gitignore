@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.log
+play_links.txt
+fdroid_links.txt
+plan.txt
+*.zip
+.DS_Store

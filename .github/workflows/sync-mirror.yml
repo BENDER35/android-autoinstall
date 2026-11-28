@@ -1,0 +1,43 @@
+name: Mirror GitHub -> GitLab (y viceversa)
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mirror-github-gitlab
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sincronizar con GitLab
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout completo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Evitar bucle con commits de mirror
+        id: skip
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && git log -1 --pretty=%B | grep -q '\[skip mirror\]'; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Commit generado por el mirror: no se reenvía."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Ejecutar sincronización bidireccional
+        if: steps.skip.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GL_TOKEN: ${{ secrets.GL_TOKEN }}
+          SYNC_REASON: ${{ github.event_name }}
+        run: bash scripts/sync_mirror.sh
