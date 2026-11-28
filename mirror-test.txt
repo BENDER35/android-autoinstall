@@ -1,2 +1,0 @@
-Prueba de sincronización inversa GitLab -> GitHub
-Fecha: 2026-11-28T07:04:43.251669+00:00
