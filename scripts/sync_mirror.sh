@@ -48,8 +48,7 @@ if ! git rev-parse --verify -q "github/$BRANCH" >/dev/null; then
 fi
 if ! git rev-parse --verify -q "gitlab/$BRANCH" >/dev/null; then
   echo "[mirror] No existe gitlab/$BRANCH; empujando desde GitHub."
-  git push --quiet github "github/$BRANCH:$BRANCH" 2>/dev/null || true
-  git push gitlab "github/$BRANCH:$BRANCH"
+  git push gitlab "refs/remotes/github/$BRANCH:refs/heads/$BRANCH"
   exit 0
 fi
 
@@ -64,13 +63,13 @@ fi
 
 if git merge-base --is-ancestor "$GL_HEAD" "$GH_HEAD"; then
   echo "[mirror] GitHub -> GitLab (GitLab estaba rezagado)"
-  git push gitlab "github/$BRANCH:$BRANCH"
+  git push gitlab "refs/remotes/github/$BRANCH:refs/heads/$BRANCH"
   exit 0
 fi
 
 if git merge-base --is-ancestor "$GH_HEAD" "$GL_HEAD"; then
   echo "[mirror] GitLab -> GitHub (GitHub estaba rezagado)"
-  git push github "gitlab/$BRANCH:$BRANCH"
+  git push github "refs/remotes/gitlab/$BRANCH:refs/heads/$BRANCH"
   exit 0
 fi
 
@@ -96,7 +95,7 @@ if ! git merge --no-edit --no-ff "gitlab/$BRANCH" -m "merge: sincronización de 
 fi
 
 # La fusión puede incluir cambios de ambos lados: actualizamos los dos remotos.
-git push github "$BRANCH:$BRANCH"
-git push gitlab "$BRANCH:$BRANCH"
+git push github "refs/heads/$BRANCH:refs/heads/$BRANCH"
+git push gitlab "refs/heads/$BRANCH:refs/heads/$BRANCH"
 
 echo "[mirror] Sincronizado. HEAD=$(git rev-parse "$BRANCH")"
