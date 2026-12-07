@@ -1,4 +1,9 @@
-# android-autoinstall
+# Mirror Status
+- GitHub: https://github.com/BENDER35/sc_autoinst_and_C20
+- GitLab: https://gitlab.com/BENDER_5000/sc_autoinst_and_C20
+
+This project is mirrored between GitHub and GitLab for backup and accessibility.
+
 
 **Inventaria las aplicaciones de este equipo Linux y genera un plan para instalar sus equivalentes en Android (Termux / F-Droid / Play Store).**
 
